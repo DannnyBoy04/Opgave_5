@@ -167,27 +167,33 @@ int main() {
     if (t_flag2) {
       t_flag2 = 0;
 
+      // the raw frequency from motor encoder 2.
       dtostrf(freq2, 0, 2, temp_buffer);
       sprintf(freq_buffer, "Freq2: %sHz", temp_buffer);
       ssd1306_printText(0, 2, freq_buffer);
 
+      // The RPS is the raw frequency divided by # of pulses per revolution.
       RPS = freq2 / SCALER;
 
+      // Print the RPS of the motor.
       dtostrf(RPS, 0, 2, temp_buffer);
       sprintf(RPS_buffer, "RPS: %s", temp_buffer);
       ssd1306_printText(0, 3, RPS_buffer);
     }
 
+    // The duty cycle is the ratio between TACCR1 and TA1CCR0 as a percentage.
     duty_cycle = (float)(100.0 * TA1CCR1) / TA1CCR0;
+    // The motor RPM is its RPS multiplied by 60.
     RPM = RPS * 60.0;
 
+    // Print the duty cycle.
     dtostrf(duty_cycle, 0, 2, temp_buffer);
     sprintf(duty_cycle_buffer, "Duty cycle: %s%%", temp_buffer);
+    ssd1306_printText(0, 0, duty_cycle_buffer);
 
+    // Print the motor RPM.
     dtostrf(RPM, 0, 2, temp_buffer);
     sprintf(RPM_buffer, "RPM: %s", temp_buffer);
-
-    ssd1306_printText(0, 0, duty_cycle_buffer);
     ssd1306_printText(0, 4, RPM_buffer);
   }
 }

@@ -18,13 +18,14 @@
 volatile char t_flag1 = 0, t_flag2 = 0;
 
 // Variables to store the time between pulses from the motor encoders.
-unsigned int captured_value1 = 0;
-unsigned int captured_value2 = 0;
+volatile uint16_t captured_value1 = 0, captured_value2 = 0;
+volatile uint16_t last_delta1 = 0;
+volatile uint16_t last_delta2 = 0;
 
 // freqx is the raw frequency from the motor encoders.
 // The actual rotational frequency is freqx / SCALER.
 volatile float freq1 = 0, freq2 = 0;
-// float freqMax = 525.0;
+float freqMax = 525.0;
 
 // Function to set up the OLED-display.
 void OLED_init() {
@@ -84,8 +85,8 @@ void timerA0_capture_init() {
   // CAP    -> Set the timer to Capture mode.
   // CCIE   -> Enable the Capture Compare interrupt.
   // SCS    -> Synchronize the capture input signal with the timer clock.
-  TA0CCTL1 = CM_1 | CCIS_0 | CAP | CCIE | SCS;
-  TA0CCTL2 = CM_1 | CCIS_0 | CAP | CCIE | SCS;
+  TA0CCTL1 = CM_3 | CCIS_0 | CAP | CCIE | SCS;
+  TA0CCTL2 = CM_3 | CCIS_0 | CAP | CCIE | SCS;
 
   // Configure P1.2 as the capture input for TA0CCR1.
   // Configure P1.3 as the capture input for TA0CCR2.
@@ -148,16 +149,36 @@ int main() {
   char RPM_buffer[32] = {};
   char temp_buffer[32] = {};
 
+  float freq1_av = 0;
+  float freq2_av = 0;
+  uint16_t i = 0;
+  uint16_t n = 0;
+
   // Print logic for duty cycle and motor speed.
   while (1) {
     if (t_flag1) {
       t_flag1 = 0;
       counter1++;
+
+      freq1_av += (float)(32768.0 / last_delta1);
+      i++;
+
+      if (i >= 10) {
+        freq1 = freq1_av / 10.0;
+        i = 0;
+      }
     }
 
     if (t_flag2) {
       t_flag2 = 0;
       counter2++;
+
+      freq2_av += (float)(32768.0 / last_delta2);
+      n++;
+
+      if (n >= 10) {
+        freq2 = freq2_av / 10.0;
+      }
     }
 
     if (counter1 >= 100) {
@@ -242,18 +263,13 @@ __interrupt void Timer_A0_ISR(void) {
   switch (TA0IV) {
   case 0x02: // Interrupt caused by CCR1 = P1.2.
              // Handle the captured value for the first encoder pulse.
-    // Handle overflow if last1 is greater than TA0CCR1.
-    if (last1 > TA0CCR1) {
-      captured_value1 = 65535 - last1 + TA0CCR1;
-    } else {
-      captured_value1 = (TA0CCR1 - last1);
-    }
+    captured_value1 = (TA0CCR1 - last1);
     last1 = TA0CCR1;
     i++;
     // Only calculate the frequency every other encoder pulse.
     if (i >= 2) {
       if (captured_value1 != 0) {
-        freq1 = (float)(32768.0 / captured_value1);
+        last_delta1 = captured_value1;
       }
 
       captured_value1 = 0;
@@ -264,18 +280,13 @@ __interrupt void Timer_A0_ISR(void) {
 
   case 0x04: // Interrupt caused by CCR2 = P1.3.
              // Handle the captured value for the second encoder pulse.
-    // Handle overflow if last2 is greater than TA0CCR2.
-    if (last2 > TA0CCR2) {
-      captured_value2 = 65535 - last2 + TA0CCR2;
-    } else {
-      captured_value2 = (TA0CCR2 - last2);
-    }
+    captured_value2 = (TA0CCR2 - last2);
     last2 = TA0CCR2;
     n++;
     // Only calculate the frequency every other encoder pulse.
     if (n >= 2) {
       if (captured_value2 != 0) {
-        freq2 = (float)(32768.0 / captured_value2);
+        last_delta2 = captured_value2;
       }
 
       captured_value2 = 0;
